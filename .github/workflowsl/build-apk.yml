@@ -1,0 +1,43 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Scaffold native platform folders
+        run: flutter create --org com.cencee --project-name cencee_lighting --platforms android .
+
+      - name: Match original package id
+        run: |
+          for f in android/app/build.gradle android/app/build.gradle.kts; do
+            if [ -f "$f" ]; then
+              sed -i -E 's/(applicationId[ =]+)"com\.cencee\.cencee_lighting"/\1"com.cencee.lighting"/' "$f" || true
+              sed -i -E 's/(namespace[ =]+)"com\.cencee\.cencee_lighting"/\1"com.cencee.lighting"/' "$f" || true
+            fi
+          done
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: cencee-lighting-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
